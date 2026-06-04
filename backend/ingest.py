@@ -31,7 +31,8 @@ from app.services.supabase_client import get_service_client
 DATA_DIR = Path(__file__).parent / "data"
 CHUNK_SIZE_CHARS = 1200   # ~250-400 tokens, comfortably under embed limits
 CHUNK_OVERLAP = 150
-EMBED_BATCH = 50          # Google embed_content allows up to 100/request
+EMBED_BATCH = 20          # gemini-embedding-001 has stricter limits than text-embedding-004
+EMBED_DELAY_SEC = 13      # free tier is 5 RPM; one request per 13s = 4.6 RPM, safe
 
 
 def sha256_file(path: Path) -> str:
@@ -133,12 +134,16 @@ def ingest_file(path: Path, force: bool = False) -> int:
         return 0
     print(f"  {len(chunks)} chunks, embedding ...")
 
-    # Embed in batches.
+    # Embed in batches. Sleep between batches to respect the 5 RPM free-tier limit.
     t0 = time.time()
     vectors: list[list[float]] = []
-    for i in range(0, len(chunks), EMBED_BATCH):
+    n_batches = (len(chunks) + EMBED_BATCH - 1) // EMBED_BATCH
+    for bi, i in enumerate(range(0, len(chunks), EMBED_BATCH), start=1):
         batch_texts = [c["content"] for c in chunks[i : i + EMBED_BATCH]]
+        print(f"  batch {bi}/{n_batches} ({len(batch_texts)} chunks) ...", flush=True)
         vectors.extend(embeddings.embed_batch(batch_texts, task_type="RETRIEVAL_DOCUMENT"))
+        if bi < n_batches:
+            time.sleep(EMBED_DELAY_SEC)
     embed_secs = time.time() - t0
     print(f"  embedded in {embed_secs:.1f}s")
 

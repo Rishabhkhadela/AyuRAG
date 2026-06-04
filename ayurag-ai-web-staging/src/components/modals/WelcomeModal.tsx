@@ -19,7 +19,7 @@ import {
 import { parseDate, getLocalTimeZone, today } from "@internationalized/date";
 import Logo from "../ui/Logo";
 import { useState } from "react";
-import { Questionnaire } from "./Questions";
+import { Questionnaire, VikritiOptions, ConditionOptions } from "./Questions";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import { Genders, Images } from "@/constants";
@@ -35,6 +35,8 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
     const [showCustomInput, setShowCustomInput] = useState(false);
     const [currentStep, setCurrentStep] = useState(isAddMode ? -1 : 0);
     const [answers, setAnswers] = useState<any[]>([]);
+    const [selectedVikriti, setSelectedVikriti] = useState<string[]>([]);
+    const [selectedConditions, setSelectedConditions] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [profileInfo, setProfileInfo] = useState({
         name: "",
@@ -43,7 +45,16 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
     });
     const [newProfileId, setNewProfileId] = useState<string | null>(null);
 
-    const totalSteps = Questionnaire.length;
+    // Step layout after the profile-info step (-1):
+    //   0 .. Questionnaire.length-1     → prakriti questions
+    //   Questionnaire.length            → Vikriti multi-select
+    //   Questionnaire.length + 1        → Conditions multi-select
+    //   Questionnaire.length + 2        → result / thank-you
+    const VIKRITI_STEP = Questionnaire.length;
+    const CONDITIONS_STEP = Questionnaire.length + 1;
+    const totalSteps = Questionnaire.length + 2; // +2 for vikriti & conditions
+    const isVikritiStep = currentStep === VIKRITI_STEP;
+    const isConditionsStep = currentStep === CONDITIONS_STEP;
     const isThankYouSlide = currentStep === totalSteps;
     const dispatch = useDispatch<AppDispatch>();
     const router = useRouter();
@@ -101,6 +112,8 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
                 gender: isAddMode ? profileInfo.gender : (selectedProfile?.gender || sessionData?.user?.gender),
                 dob: isAddMode ? profileInfo.dob : (selectedProfile?.dob || sessionData?.user?.dob),
                 new_profile_name: isAddMode ? profileInfo.name : (selectedProfile?.name || sessionData?.user?.display_name),
+                vikriti: selectedVikriti,
+                conditions: selectedConditions.filter((c) => c !== "None of the above"),
             }
 
             const prakritiRes: any = await dispatch(determinePrakriti(prakritiPayload));
@@ -167,6 +180,8 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
 
     const resetModal = () => {
         setCurrentStep(isAddMode ? -1 : 0);
+        setSelectedVikriti([]);
+        setSelectedConditions([]);
         // setAnswers([]);
         setProfileInfo({
             name: "",
@@ -177,6 +192,25 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
         // setIsLoading(false);
         // setNewProfileId(null);
     }
+
+    const toggleVikriti = (opt: string) => {
+        setSelectedVikriti((prev) =>
+            prev.includes(opt) ? prev.filter((x) => x !== opt) : [...prev, opt]
+        );
+    };
+
+    const toggleCondition = (opt: string) => {
+        setSelectedConditions((prev) => {
+            // "None of the above" is mutually exclusive with everything else.
+            if (opt === "None of the above") {
+                return prev.includes(opt) ? [] : ["None of the above"];
+            }
+            const without_none = prev.filter((x) => x !== "None of the above");
+            return without_none.includes(opt)
+                ? without_none.filter((x) => x !== opt)
+                : [...without_none, opt];
+        });
+    };
 
     const handleBack = () => {
         if (isAddMode && currentStep === -1) return;
@@ -204,9 +238,12 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
         onClose();
     };
 
-    const currentQuestion = Questionnaire[currentStep];
+    const currentQuestion = currentStep >= 0 && currentStep < Questionnaire.length ? Questionnaire[currentStep] : undefined;
     const currentAnswer = answers.find(ans => ans.question === currentQuestion?.question);
-    const isCurrentQuestionAnswered = !!currentAnswer;
+    // Prakriti questions must be answered; vikriti & conditions are optional (multi-select).
+    const isCurrentQuestionAnswered = isVikritiStep || isConditionsStep
+        ? true
+        : !!currentAnswer;
     const isProfileInfoFilled = profileInfo.name && profileInfo.gender && profileInfo.dob;
 
     return (
@@ -317,6 +354,24 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
                                             />
                                         </div>
                                     </>
+                                ) : isVikritiStep ? (
+                                    <>
+                                        <h4 className="font-semibold text-tuatara dark:text-white text-[22px] leading-none mb-2">
+                                            Current Concerns
+                                        </h4>
+                                        <p className="font-medium text-jumbo text-sm mb-5 leading-none">
+                                            What&apos;s troubling you most right now? (Select all that apply — or skip)
+                                        </p>
+                                    </>
+                                ) : isConditionsStep ? (
+                                    <>
+                                        <h4 className="font-semibold text-tuatara dark:text-white text-[22px] leading-none mb-2">
+                                            Existing Conditions
+                                        </h4>
+                                        <p className="font-medium text-jumbo text-sm mb-5 leading-none">
+                                            Do you have any diagnosed conditions? This helps us flag herb / dietary cautions.
+                                        </p>
+                                    </>
                                 ) : (
                                     <>
                                         <h4 className="font-semibold text-tuatara dark:text-white text-[22px] leading-none mb-2">
@@ -342,7 +397,7 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
                                         </ul>
                                     </>
                                     : */}
-                                {currentStep !== -1 && (
+                                {currentStep !== -1 && !isVikritiStep && !isConditionsStep && !isThankYouSlide && (
                                     <RadioGroup
                                         value={currentAnswer?.answer || ""}
                                         onValueChange={(val) => handleChange(currentQuestion, val)}
@@ -361,6 +416,32 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
                                             </Radio>
                                         ))}
                                     </RadioGroup>
+                                )}
+
+                                {(isVikritiStep || isConditionsStep) && (
+                                    <div className="flex flex-wrap gap-2">
+                                        {(isVikritiStep ? VikritiOptions : ConditionOptions).map((opt) => {
+                                            const selected = isVikritiStep
+                                                ? selectedVikriti.includes(opt)
+                                                : selectedConditions.includes(opt);
+                                            const onToggle = () =>
+                                                isVikritiStep ? toggleVikriti(opt) : toggleCondition(opt);
+                                            return (
+                                                <button
+                                                    key={opt}
+                                                    type="button"
+                                                    onClick={onToggle}
+                                                    className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
+                                                        selected
+                                                            ? "bg-sushi text-white border-sushi"
+                                                            : "bg-white dark:bg-dark_border/15 text-tuatara dark:text-white border-domino dark:border-dark_border hover:border-sushi"
+                                                    }`}
+                                                >
+                                                    {opt}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
                                 )}
                                 {/* } */}
 
@@ -399,6 +480,8 @@ const WelcomeModal = ({ onClose, isOpen, isAddMode = false, showCancel = false, 
                                 <Button onPress={() => {
                                     setCurrentStep(0);
                                     setAnswers([]);
+                                    setSelectedVikriti([]);
+                                    setSelectedConditions([]);
                                 }} radius='full' size='md' className="gap-0 gap-x-2 shadow-sm bg-pampas font-medium text-sm text-domino outline outline-1 outline-domino dark:bg-dark_secondary dark:text-dark_border dark:outline-dark_border transition-all duration-300 mb-2 py-2"
                                     startContent={<RotateCcw size={16} className="text-domino dark:text-dark_border" />}
                                 >

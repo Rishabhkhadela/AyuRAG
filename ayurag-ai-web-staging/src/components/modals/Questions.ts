@@ -66,3 +66,31 @@ export const Questionnaire = [
         ]
     }
 ];
+
+export const VikritiOptions: string[] = [
+    "Digestive issues (gas, bloating, constipation)",
+    "Sleep problems (insomnia, restless sleep)",
+    "Stress, anxiety, overthinking",
+    "Low energy / fatigue",
+    "Skin issues (acne, dryness, rashes)",
+    "Joint or muscle pain",
+    "Weight concerns",
+    "Hormonal / menstrual",
+    "Respiratory (cough, congestion)",
+    "Headache / migraine",
+];
+
+export const ConditionOptions: string[] = [
+    "Diabetes",
+    "High blood pressure",
+    "Thyroid disorder",
+    "PCOS / PCOD",
+    "Asthma / respiratory",
+    "Heart disease",
+    "Kidney or liver disease",
+    "IBS / digestive disorder",
+    "Depression / anxiety disorder",
+    "Pregnancy / breastfeeding",
+    "None of the above",
+];
+

@@ -17,11 +17,19 @@ async def determine(body: PrakritiReq, user: CurrentUser) -> PrakritiResp:
     sb = get_service_client()
     new_profile_id: str | None = None
 
+    # Optional health data — only include if explicitly provided. Defaults
+    # on the DB side ensure old rows don't get clobbered with empty arrays.
+    extras: dict = {}
+    if body.vikriti is not None:
+        extras["vikriti"] = body.vikriti
+    if body.conditions is not None:
+        extras["conditions"] = body.conditions
+
     if body.profile_id:
         # Updating an existing profile (main or sub)
-        sb.table("profiles").update({"prakriti": dosha}).eq("id", body.profile_id).eq(
-            "user_id", body.user_id
-        ).execute()
+        sb.table("profiles").update({"prakriti": dosha, **extras}).eq(
+            "id", body.profile_id
+        ).eq("user_id", body.user_id).execute()
     elif body.new_profile_name:
         # Creating a new sub-profile from the assessment
         ins = (
@@ -34,6 +42,7 @@ async def determine(body: PrakritiReq, user: CurrentUser) -> PrakritiResp:
                 "prakriti": dosha,
                 "is_generic": False,
                 "is_UserProfile": False,
+                **extras,
             })
             .execute()
         )
@@ -47,6 +56,7 @@ async def determine(body: PrakritiReq, user: CurrentUser) -> PrakritiResp:
                 "dob": body.dob,
                 "gender": body.gender,
                 "prakriti": dosha,
+                **extras,
             },
             on_conflict="user_id",
         ).execute()

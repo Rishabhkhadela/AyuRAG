@@ -14,6 +14,8 @@ class PrakritiReq(BaseModel):
     dob: str | None = None
     new_profile_name: str | None = None
     answers: list[Answer]
+    vikriti: list[str] | None = None
+    conditions: list[str] | None = None
 
 
 class PrakritiData(BaseModel):

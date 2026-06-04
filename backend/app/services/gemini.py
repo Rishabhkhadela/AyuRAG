@@ -35,6 +35,8 @@ def build_user_prompt(
     prakriti: str | None,
     history: list[dict],
     sources: list[dict] | None = None,
+    vikriti: list[str] | None = None,
+    conditions: list[str] | None = None,
 ) -> str:
     ctx_lines = []
     if age:
@@ -42,7 +44,15 @@ def build_user_prompt(
     if gender:
         ctx_lines.append(f"Gender: {gender}")
     if prakriti:
-        ctx_lines.append(f"Prakriti (dosha): {prakriti}")
+        ctx_lines.append(f"Prakriti (constitution): {prakriti}")
+    if vikriti:
+        ctx_lines.append(f"Current concerns (vikriti): {', '.join(vikriti)}")
+    if conditions:
+        ctx_lines.append(
+            f"Diagnosed conditions: {', '.join(conditions)} "
+            f"(IMPORTANT: account for these when suggesting herbs, foods, or practices; "
+            f"flag any contraindications)."
+        )
     ctx = "\n".join(ctx_lines) or "No profile context provided."
 
     hist_lines = []

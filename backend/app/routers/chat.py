@@ -42,6 +42,34 @@ def _load_prakriti(user_id: str, profile_id: str | None) -> str | None:
     return None
 
 
+def _load_health_context(user_id: str, profile_id: str | None) -> tuple[list[str], list[str]]:
+    """Returns (vikriti, conditions) for the active profile, falling back to
+    the main user_profiles row."""
+    sb = get_service_client()
+    if profile_id:
+        res = (
+            sb.table("profiles")
+            .select("vikriti,conditions")
+            .eq("id", profile_id)
+            .limit(1)
+            .execute()
+        )
+        if res.data:
+            row = res.data[0]
+            return (row.get("vikriti") or [], row.get("conditions") or [])
+    res = (
+        sb.table("user_profiles")
+        .select("vikriti,conditions")
+        .eq("user_id", user_id)
+        .limit(1)
+        .execute()
+    )
+    if res.data:
+        row = res.data[0]
+        return (row.get("vikriti") or [], row.get("conditions") or [])
+    return ([], [])
+
+
 def _conversation_exists(conversation_id: str, user_id: str) -> bool:
     sb = get_service_client()
     res = (
@@ -84,12 +112,15 @@ async def query(body: QueryReq, user: CurrentUser):
 
     history = _load_history(body.conversation_id)
     prakriti = _load_prakriti(body.user_id, body.profile_id)
+    vikriti, conditions = _load_health_context(body.user_id, body.profile_id)
     sources = retrieval.search(body.question, k=5)
     prompt = gemini.build_user_prompt(
         question=body.question,
         age=body.age,
         gender=body.gender,
         prakriti=prakriti,
+        vikriti=vikriti,
+        conditions=conditions,
         history=history,
         sources=sources,
     )

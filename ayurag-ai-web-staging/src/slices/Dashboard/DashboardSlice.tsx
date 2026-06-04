@@ -107,6 +107,8 @@ export const fetchSession = createAsyncThunk(
                     dob: mainProfileData?.dob || userProfileData?.dob || null,
                     gender: mainProfileData?.gender || userProfileData?.gender || null,
                     prakriti: mainProfileData?.prakriti || userProfileData?.prakriti || null,
+                    vikriti: mainProfileData?.vikriti || userProfileData?.vikriti || [],
+                    conditions: mainProfileData?.conditions || userProfileData?.conditions || [],
                     profile_id: mainProfileData?.id || null,
                 }
             };
